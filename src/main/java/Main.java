@@ -12,7 +12,7 @@ public class Main {
 
 	 if(commond.startsWith("type ")){
 	    if(commond.substring(5).equals("echo") ||commond.substring(5).equals("type") ||commond.substring(5).equals("exit") ){
-                 System.out.println(commond.substring(5) + " : is a shell builtin");
+                 System.out.println(commond.substring(5) + " is a shell builtin");
 	    }
             else{
 		 	 System.out.println(commond + ": command not found");
