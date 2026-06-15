@@ -8,7 +8,7 @@ public class Main {
          System.out.print("$ ");
 	 Scanner sc=new Scanner(System.in);
 	 String commond=sc.nextLine();
-	 if(commonds.startWith("type "){
+	 if(commond.startsWith("type "){
 		 if(commond.substring(5).equals("echo") ||commond.substring(5).equals("type") ||commond.substring(5).equals("exit") ){
           System.out.println(commond.substring(5) + " : is a shell builtin");}
 		 else{
