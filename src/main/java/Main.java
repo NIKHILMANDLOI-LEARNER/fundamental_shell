@@ -7,5 +7,6 @@ public class Main {
          System.out.print("$ ");
 	 Scanner sc=new Scanner(System.in);
 	 String commond=sc.nextLine();
+	 System.out.println(commond +": command not found");
     }
 }
