@@ -8,8 +8,7 @@ public class Main {
          System.out.print("$ ");
 	 Scanner sc=new Scanner(System.in);
 	 String commond=sc.nextLine();
-	 if(commond.equals("exit")){
-          System.out.print("$ ");		 
+	 if(commond.equals("exit")){		 
 	  break;
 	 }
 	 System.out.println(commond +": command not found");}
