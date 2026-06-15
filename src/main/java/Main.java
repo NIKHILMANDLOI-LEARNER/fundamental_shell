@@ -15,7 +15,7 @@ public class Main {
                  System.out.println(commond.substring(5) + " is a shell builtin");
 	    }
             else{
-		 	 System.out.println(commond + ": command not found");
+		 	 System.out.println(commond.substring(5) + ": command not found");
 		 }
 	 }
 	 else if(commond.startsWith("echo ")){
