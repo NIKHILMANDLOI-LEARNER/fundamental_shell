@@ -10,7 +10,7 @@ public class Main {
 	 String commond=sc.nextLine();
 	 if(commond.startsWith("echo ")){		 
 	   System.out.println(commond.substring(5));
-	 }else if(commond.equals("exit"){
+	 }else if(commond.equals("exit")){
 	 Break;}
 	 else{
 	 System.out.println(commond + ": command not found");
