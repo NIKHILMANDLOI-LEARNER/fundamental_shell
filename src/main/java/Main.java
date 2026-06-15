@@ -12,7 +12,7 @@ public class Main {
 	   System.out.println(commond.substring(5));
 # /* ---- 💫 https://github.com/JaKooLit 💫 ---- */  #
 	 }else if(commond.equals("exit")){
-	 Break;}
+	 break;}
 	 else{
 	 System.out.println(commond + ": command not found");
 	 }
