@@ -10,6 +10,7 @@ public class Main {
 	 String commond=sc.nextLine();
 	 if(commond.startsWith("echo ")){		 
 	   System.out.println(commond.substring(5));
+# /* ---- 💫 https://github.com/JaKooLit 💫 ---- */  #
 	 }else if(commond.equals("exit")){
 	 Break;}
 	 else{
