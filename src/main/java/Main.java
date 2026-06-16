@@ -105,7 +105,7 @@ public class Main {
 
     /**
      * Parses a command line string character by character, handling single quotes,
-     * double quotes, space collapsing, and implicit concatenation.
+     * double quotes, unquoted backslashes, space collapsing, and implicit concatenation.
      */
     private static List<String> parseCommandLine(String input) {
         List<String> args = new ArrayList<>();
@@ -118,23 +118,28 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuotes) {
-                // Toggle single quote state ONLY if we aren't currently inside double quotes
+            // Handle unquoted backslash escaping
+            if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+                // If there's a character following the backslash, grab it literally
+                if (i + 1 < input.length()) {
+                    i++; // Skip ahead to the next character
+                    currentArg.append(input.charAt(i));
+                    hasContent = true;
+                }
+            }
+            else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 hasContent = true; 
             } 
             else if (c == '"' && !inSingleQuotes) {
-                // Toggle double quote state ONLY if we aren't currently inside single quotes
                 inDoubleQuotes = !inDoubleQuotes;
                 hasContent = true;
             } 
             else if (inSingleQuotes || inDoubleQuotes) {
-                // If wrapped inside either quote state, capture everything literally
                 currentArg.append(c);
                 hasContent = true;
             } 
             else if (Character.isWhitespace(c)) {
-                // Unquoted whitespace ends the current argument token
                 if (hasContent) {
                     args.add(currentArg.toString());
                     currentArg.setLength(0);
@@ -142,7 +147,6 @@ public class Main {
                 }
             } 
             else {
-                // Normal plain text outside of any quotes
                 currentArg.append(c);
                 hasContent = true;
             }
