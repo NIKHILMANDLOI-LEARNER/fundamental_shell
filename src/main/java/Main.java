@@ -30,22 +30,28 @@ public class Main {
                 System.out.println(input.substring(5).trim());
             } 
             else if (command.equals("pwd")) {
-                // Always print our tracked directory variable
                 System.out.println(currentDir);
             }
-            // New cd Builtin Implementation (Absolute Paths)
+            // Updated cd Builtin Implementation (Absolute + Relative Paths)
             else if (command.equals("cd")) {
                 if (inputParts.length < 2) {
-                    continue; // Skip if no directory path is specified
+                    continue; 
                 }
                 
                 String targetPath = inputParts[1];
-                File directory = new File(targetPath);
+                File directory;
 
-                // Verify if the absolute path actually exists and is a directory folder
+                // If path starts with '/' it's absolute, otherwise it's relative to currentDir
+                if (targetPath.startsWith("/")) {
+                    directory = new File(targetPath);
+                } else {
+                    directory = new File(currentDir, targetPath);
+                }
+
+                // Verify if the resolved path exists and is a valid directory folder
                 if (directory.exists() && directory.isDirectory()) {
-                    // Update our internal tracking state to the normalized absolute path
-                    currentDir = directory.getAbsolutePath();
+                    // getCanonicalPath() cleans up '.' and '..' navigation tokens into a pure absolute path
+                    currentDir = directory.getCanonicalPath();
                 } else {
                     System.out.println("cd: " + targetPath + ": No such file or directory");
                 }
@@ -57,7 +63,6 @@ public class Main {
                 }
                 String targetCmd = inputParts[1];
 
-                // Added "cd" to the builtin checks
                 if (targetCmd.equals("echo") || targetCmd.equals("type") || targetCmd.equals("exit") || targetCmd.equals("pwd") || targetCmd.equals("cd")) {
                     System.out.println(targetCmd + " is a shell builtin");
                 } 
@@ -102,10 +107,7 @@ public class Main {
         try {
             ProcessBuilder pb = new ProcessBuilder(inputParts);
             pb.inheritIO();
-            
-            // CRITICAL: Tells the external program to execute inside our tracked directory
             pb.directory(new File(currentDir));
-            
             Process process = pb.start();
             process.waitFor();
         } catch (Exception e) {
