@@ -21,7 +21,6 @@ public class Main {
                 continue;
             }
 
-            // Parse the input into arguments using our custom tokenization logic
             List<String> argsList = parseCommandLine(input);
             if (argsList.isEmpty()) {
                 continue;
@@ -33,7 +32,6 @@ public class Main {
                 break;
             } 
             else if (command.equals("echo")) {
-                // For echo, print all parsed arguments joined by a single space
                 for (int i = 1; i < argsList.size(); i++) {
                     System.out.print(argsList.get(i));
                     if (i < argsList.size() - 1) {
@@ -96,7 +94,6 @@ public class Main {
             else {
                 String fullPath = getPathFromEnv(command);
                 if (fullPath != null) {
-                    // Convert back to string array for ProcessBuilder
                     executeExternalProgram(argsList.toArray(new String[0]));
                 } else {
                     System.out.println(command + ": command not found");
@@ -108,29 +105,36 @@ public class Main {
 
     /**
      * Parses a command line string character by character, handling single quotes,
-     * space collapsing, and adjacent string concatenation.
+     * double quotes, space collapsing, and implicit concatenation.
      */
     private static List<String> parseCommandLine(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder currentArg = new StringBuilder();
+        
         boolean inSingleQuotes = false;
-        boolean hasContent = false; // Tracks if we started building an argument segment
+        boolean inDoubleQuotes = false;
+        boolean hasContent = false; 
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'') {
-                // Toggle quote state
+            if (c == '\'' && !inDoubleQuotes) {
+                // Toggle single quote state ONLY if we aren't currently inside double quotes
                 inSingleQuotes = !inSingleQuotes;
-                hasContent = true; // Quotes present count as an active argument part (even empty ones like '')
+                hasContent = true; 
             } 
-            else if (inSingleQuotes) {
-                // If inside single quotes, literally add EVERYTHING (including whitespace)
+            else if (c == '"' && !inSingleQuotes) {
+                // Toggle double quote state ONLY if we aren't currently inside single quotes
+                inDoubleQuotes = !inDoubleQuotes;
+                hasContent = true;
+            } 
+            else if (inSingleQuotes || inDoubleQuotes) {
+                // If wrapped inside either quote state, capture everything literally
                 currentArg.append(c);
                 hasContent = true;
             } 
             else if (Character.isWhitespace(c)) {
-                // Outside quotes, a space triggers the completion of the current argument
+                // Unquoted whitespace ends the current argument token
                 if (hasContent) {
                     args.add(currentArg.toString());
                     currentArg.setLength(0);
@@ -138,13 +142,12 @@ public class Main {
                 }
             } 
             else {
-                // Standard character outside quotes
+                // Normal plain text outside of any quotes
                 currentArg.append(c);
                 hasContent = true;
             }
         }
 
-        // Add the trailing argument if one is left over at the end of the line
         if (hasContent) {
             args.add(currentArg.toString());
         }
