@@ -32,7 +32,7 @@ public class Main {
             else if (command.equals("pwd")) {
                 System.out.println(currentDir);
             }
-            // Updated cd Builtin Implementation (Absolute + Relative Paths)
+            // Updated cd Builtin Implementation (Absolute, Relative, and ~)
             else if (command.equals("cd")) {
                 if (inputParts.length < 2) {
                     continue; 
@@ -41,16 +41,26 @@ public class Main {
                 String targetPath = inputParts[1];
                 File directory;
 
-                // If path starts with '/' it's absolute, otherwise it's relative to currentDir
-                if (targetPath.startsWith("/")) {
+                // 1. Handle Home Directory Shortcut (~)
+                if (targetPath.equals("~")) {
+                    String homeDir = System.getenv("HOME");
+                    if (homeDir == null || homeDir.isEmpty()) {
+                        System.out.println("cd: HOME not set");
+                        continue;
+                    }
+                    directory = new File(homeDir);
+                } 
+                // 2. Handle Absolute Paths
+                else if (targetPath.startsWith("/")) {
                     directory = new File(targetPath);
-                } else {
+                } 
+                // 3. Handle Relative Paths
+                else {
                     directory = new File(currentDir, targetPath);
                 }
 
                 // Verify if the resolved path exists and is a valid directory folder
                 if (directory.exists() && directory.isDirectory()) {
-                    // getCanonicalPath() cleans up '.' and '..' navigation tokens into a pure absolute path
                     currentDir = directory.getCanonicalPath();
                 } else {
                     System.out.println("cd: " + targetPath + ": No such file or directory");
