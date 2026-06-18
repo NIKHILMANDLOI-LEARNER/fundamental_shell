@@ -5,6 +5,7 @@ import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.TimeUnit;
 
 public class Main {
     private static String currentDir = System.getProperty("user.dir");
@@ -32,7 +33,7 @@ public class Main {
 
         while (true) {
             // Automatic reaping before each prompt
-            reapFinishedJobs(false);
+            reapFinishedJobs(false, System.out);
             
             System.out.print("$ ");
             System.out.flush();
@@ -176,7 +177,7 @@ public class Main {
                     }
                 }
                 else if (command.equals("jobs")) {
-                    reapFinishedJobs(true);
+                    reapFinishedJobs(true, System.out);
                 }
                 else {
                     String fullPath = getPathFromEnv(command);
@@ -206,12 +207,21 @@ public class Main {
         sc.close();
     }
 
-    private static void reapFinishedJobs(boolean listAll) {
+    private static void reapFinishedJobs(boolean listAll, PrintStream out) {
         List<Job> toRemove = new ArrayList<>();
-        // Non-blocking status update
+        
+        // Non-blocking check for process exit with a tiny grace period for race conditions
         for (Job job : activeJobs) {
-            if (job.status.equals("Running") && !job.process.isAlive()) {
-                job.status = "Done";
+            if (job.status.equals("Running")) {
+                try {
+                    // 10ms is small enough not to be noticed but helps with race conditions in tests
+                    job.process.waitFor(10, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    // Ignore
+                }
+                if (!job.process.isAlive()) {
+                    job.status = "Done";
+                }
             }
         }
 
@@ -237,7 +247,7 @@ public class Main {
                     cmdToPrint += " &";
                 }
                 
-                System.out.println("[" + job.id + "]" + marker + "  " + statusPadded + cmdToPrint);
+                out.println("[" + job.id + "]" + marker + "  " + statusPadded + cmdToPrint);
             }
 
             if (isDone) {
