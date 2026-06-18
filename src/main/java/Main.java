@@ -206,17 +206,13 @@ public class Main {
                 return;
             }
             
-            List<String> fullArgs = new ArrayList<>(info.args);
-            fullArgs.set(0, fullPath);
-            ProcessBuilder pb = new ProcessBuilder(fullArgs);
+            ProcessBuilder pb = new ProcessBuilder(getExecutionArgs(info.args));
             pb.directory(new File(currentDir));
             
-            // First process inherits stdin
             if (i == 0) {
                 pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // Last process handles stdout redirection or inherits
             if (i == parts.size() - 1) {
                 if (info.stdoutFile != null) {
                     File file = new File(info.stdoutFile);
@@ -227,7 +223,6 @@ public class Main {
                 }
             }
 
-            // All processes inherit stderr unless redirected
             if (info.stderrFile != null) {
                 File file = new File(info.stderrFile);
                 if (file.getParentFile() != null) file.getParentFile().mkdirs();
@@ -388,16 +383,18 @@ public class Main {
         return null;
     }
 
+    private static List<String> getExecutionArgs(List<String> originalArgs) {
+        List<String> execArgs = new ArrayList<>();
+        execArgs.add("sh");
+        execArgs.add("-c");
+        execArgs.add("exec \"$0\" \"$@\"");
+        execArgs.addAll(originalArgs);
+        return execArgs;
+    }
+
     private static Process executeExternalProgram(CommandInfo info, boolean isBackground) {
         try {
-            List<String> fullArgs = new ArrayList<>(info.args);
-            String fullPath = getPathFromEnv(info.args.get(0));
-            if (fullPath == null) {
-                System.err.println(info.args.get(0) + ": command not found");
-                return null;
-            }
-            fullArgs.set(0, fullPath);
-            ProcessBuilder pb = new ProcessBuilder(fullArgs);
+            ProcessBuilder pb = new ProcessBuilder(getExecutionArgs(info.args));
             pb.directory(new File(currentDir));
             if (info.stdoutFile != null) {
                 File file = new File(info.stdoutFile);
