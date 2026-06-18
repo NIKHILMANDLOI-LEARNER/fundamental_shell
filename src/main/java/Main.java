@@ -72,7 +72,6 @@ public class Main {
                 continue;
             }
 
-            // Split into pipeline parts
             List<List<String>> pipelineParts = new ArrayList<>();
             List<String> currentPart = new ArrayList<>();
             for (String arg : argsList) {
@@ -196,7 +195,8 @@ public class Main {
 
     private static void executePipeline(List<List<String>> parts, String fullInput, boolean isBackground) {
         List<ProcessBuilder> builders = new ArrayList<>();
-        for (List<String> part : parts) {
+        for (int i = 0; i < parts.size(); i++) {
+            List<String> part = parts.get(i);
             CommandInfo info = parseRedirections(part);
             if (info.args.isEmpty()) continue;
             
@@ -211,16 +211,31 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(fullArgs);
             pb.directory(new File(currentDir));
             
-            if (info.stdoutFile != null) {
-                File file = new File(info.stdoutFile);
-                if (file.getParentFile() != null) file.getParentFile().mkdirs();
-                pb.redirectOutput(info.appendStdout ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
+            // First process inherits stdin
+            if (i == 0) {
+                pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
             }
+
+            // Last process handles stdout redirection or inherits
+            if (i == parts.size() - 1) {
+                if (info.stdoutFile != null) {
+                    File file = new File(info.stdoutFile);
+                    if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                    pb.redirectOutput(info.appendStdout ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
+                } else {
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                }
+            }
+
+            // All processes inherit stderr unless redirected
             if (info.stderrFile != null) {
                 File file = new File(info.stderrFile);
                 if (file.getParentFile() != null) file.getParentFile().mkdirs();
                 pb.redirectError(info.appendStderr ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
+            } else {
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
+            
             builders.add(pb);
         }
 
@@ -376,7 +391,12 @@ public class Main {
     private static Process executeExternalProgram(CommandInfo info, boolean isBackground) {
         try {
             List<String> fullArgs = new ArrayList<>(info.args);
-            fullArgs.set(0, getPathFromEnv(info.args.get(0)));
+            String fullPath = getPathFromEnv(info.args.get(0));
+            if (fullPath == null) {
+                System.err.println(info.args.get(0) + ": command not found");
+                return null;
+            }
+            fullArgs.set(0, fullPath);
             ProcessBuilder pb = new ProcessBuilder(fullArgs);
             pb.directory(new File(currentDir));
             if (info.stdoutFile != null) {
