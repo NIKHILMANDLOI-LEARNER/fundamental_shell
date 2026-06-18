@@ -3,13 +3,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.TimeUnit;
 
 public class Main {
     private static String currentDir = System.getProperty("user.dir");
-    private static int nextJobId = 1;
     private static List<Job> activeJobs = new ArrayList<>();
 
     static class Job {
@@ -32,7 +33,7 @@ public class Main {
         Scanner sc = new Scanner(System.in);
 
         while (true) {
-            // Automatic reaping before each prompt
+            // Automatic reaping before each prompt (non-blocking)
             reapFinishedJobs(false, System.out);
             
             System.out.print("$ ");
@@ -72,7 +73,7 @@ public class Main {
             boolean appendStderr = false;
             List<String> commandArgs = new ArrayList<>();
 
-            // Parse redirections from the remaining arguments
+            // Parse redirections
             for (int i = 0; i < argsList.size(); i++) {
                 String arg = argsList.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
@@ -104,7 +105,6 @@ public class Main {
 
             String command = commandArgs.get(0);
             
-            // Save original streams
             PrintStream originalOut = System.out;
             PrintStream originalErr = System.err;
             PrintStream redirectedOut = null;
@@ -184,8 +184,7 @@ public class Main {
                     if (fullPath != null) {
                         Process p = executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr, isBackground);
                         if (isBackground && p != null) {
-                            int jobId = nextJobId++;
-                            // Capture the command without the trailing & for clean Done reporting
+                            int jobId = getSmallestAvailableJobId();
                             int lastAmp = input.lastIndexOf('&');
                             String jobCommand = (lastAmp != -1) ? input.substring(0, lastAmp).trim() : input;
                             
@@ -207,54 +206,72 @@ public class Main {
         sc.close();
     }
 
+    private static int getSmallestAvailableJobId() {
+        int id = 1;
+        while (true) {
+            boolean used = false;
+            for (Job j : activeJobs) {
+                if (j.id == id) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) return id;
+            id++;
+        }
+    }
+
     private static void reapFinishedJobs(boolean listAll, PrintStream out) {
         List<Job> toRemove = new ArrayList<>();
         
-        // Non-blocking check for process exit with a tiny grace period for race conditions
         for (Job job : activeJobs) {
             if (job.status.equals("Running")) {
-                try {
-                    // 10ms is small enough not to be noticed but helps with race conditions in tests
-                    job.process.waitFor(10, TimeUnit.MILLISECONDS);
-                } catch (InterruptedException e) {
-                    // Ignore
-                }
                 if (!job.process.isAlive()) {
                     job.status = "Done";
+                } else if (listAll) {
+                    try {
+                        if (job.process.waitFor(50, TimeUnit.MILLISECONDS)) {
+                            job.status = "Done";
+                        }
+                    } catch (InterruptedException e) {}
                 }
             }
         }
 
-        for (int i = 0; i < activeJobs.size(); i++) {
-            Job job = activeJobs.get(i);
-            boolean isDone = job.status.equals("Done");
+        List<Job> jobsToPrint = new ArrayList<>();
+        for (Job job : activeJobs) {
+            if (listAll || job.status.equals("Done")) {
+                jobsToPrint.add(job);
+            }
+        }
 
-            if (listAll || isDone) {
-                // Determine marker (+ for most recent, - for second most recent)
-                String marker;
-                if (i == activeJobs.size() - 1) {
-                    marker = "+";
-                } else if (i == activeJobs.size() - 2) {
-                    marker = "-";
-                } else {
-                    marker = " ";
-                }
+        // Sort by ID for display
+        Collections.sort(jobsToPrint, Comparator.comparingInt(j -> j.id));
 
-                // Status padded to 24 characters
-                String statusPadded = String.format("%-24s", job.status);
-                String cmdToPrint = job.command;
-                if (job.status.equals("Running")) {
-                    cmdToPrint += " &";
-                }
-                
-                out.println("[" + job.id + "]" + marker + "  " + statusPadded + cmdToPrint);
+        for (Job job : jobsToPrint) {
+            // Markers are based on START order (the index in activeJobs)
+            int index = activeJobs.indexOf(job);
+            String marker;
+            if (index == activeJobs.size() - 1) {
+                marker = "+";
+            } else if (index == activeJobs.size() - 2) {
+                marker = "-";
+            } else {
+                marker = " ";
             }
 
-            if (isDone) {
+            String statusPadded = String.format("%-24s", job.status);
+            String cmdToPrint = job.command;
+            if (job.status.equals("Running")) {
+                cmdToPrint += " &";
+            }
+            
+            out.println("[" + job.id + "]" + marker + "  " + statusPadded + cmdToPrint);
+
+            if (job.status.equals("Done")) {
                 toRemove.add(job);
             }
         }
-        // Remove all jobs that were printed as Done
         activeJobs.removeAll(toRemove);
     }
 
