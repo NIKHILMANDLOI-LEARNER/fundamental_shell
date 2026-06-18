@@ -79,11 +79,15 @@ public class Main {
 
             try {
                 if (stdoutFile != null) {
-                    redirectedOut = new PrintStream(new FileOutputStream(stdoutFile, appendStdout));
+                    File file = new File(stdoutFile);
+                    if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                    redirectedOut = new PrintStream(new FileOutputStream(file, appendStdout));
                     System.setOut(redirectedOut);
                 }
                 if (stderrFile != null) {
-                    redirectedErr = new PrintStream(new FileOutputStream(stderrFile, appendStderr));
+                    File file = new File(stderrFile);
+                    if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                    redirectedErr = new PrintStream(new FileOutputStream(file, appendStderr));
                     System.setErr(redirectedErr);
                 }
 
@@ -144,7 +148,7 @@ public class Main {
                     if (fullPath != null) {
                         executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr);
                     } else {
-                        System.out.println(command + ": command not found");
+                        System.err.println(command + ": command not found");
                     }
                 }
             } finally {
@@ -277,13 +281,17 @@ public class Main {
             pb.directory(new File(currentDir));
             
             if (stdoutFile != null) {
-                pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(new File(stdoutFile)) : ProcessBuilder.Redirect.to(new File(stdoutFile)));
+                File file = new File(stdoutFile);
+                if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
             } else {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
             if (stderrFile != null) {
-                pb.redirectError(appendStderr ? ProcessBuilder.Redirect.appendTo(new File(stderrFile)) : ProcessBuilder.Redirect.to(new File(stderrFile)));
+                File file = new File(stderrFile);
+                if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                pb.redirectError(appendStderr ? ProcessBuilder.Redirect.appendTo(file) : ProcessBuilder.Redirect.to(file));
             } else {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
