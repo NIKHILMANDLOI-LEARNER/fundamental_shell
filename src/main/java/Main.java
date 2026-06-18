@@ -173,9 +173,16 @@ public class Main {
                     }
                 }
                 else if (command.equals("jobs")) {
+                    List<Job> toRemove = new ArrayList<>();
                     for (int i = 0; i < activeJobs.size(); i++) {
                         Job job = activeJobs.get(i);
-                        // The marker + indicates the most recent job, - the second most recent.
+                        
+                        // Check if the process has exited normally
+                        if (job.status.equals("Running") && !job.process.isAlive()) {
+                            job.status = "Done";
+                        }
+
+                        // Determine marker
                         String marker;
                         if (i == activeJobs.size() - 1) {
                             marker = "+";
@@ -184,10 +191,22 @@ public class Main {
                         } else {
                             marker = " ";
                         }
+
                         // Status padded to 24 characters
                         String statusPadded = String.format("%-24s", job.status);
-                        System.out.println("[" + job.id + "]" + marker + "  " + statusPadded + job.command);
+                        String cmdToPrint = job.command;
+                        if (job.status.equals("Running")) {
+                            cmdToPrint += " &";
+                        }
+                        
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusPadded + cmdToPrint);
+                        
+                        // If it's done, mark it for removal from the job table
+                        if (job.status.equals("Done")) {
+                            toRemove.add(job);
+                        }
                     }
+                    activeJobs.removeAll(toRemove);
                 }
                 else {
                     String fullPath = getPathFromEnv(command);
@@ -195,7 +214,10 @@ public class Main {
                         Process p = executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr, isBackground);
                         if (isBackground && p != null) {
                             int jobId = nextJobId++;
-                            String jobCommand = input; // Includes the trailing &
+                            // Store command without the trailing &
+                            int lastAmp = input.lastIndexOf('&');
+                            String jobCommand = (lastAmp != -1) ? input.substring(0, lastAmp).trim() : input;
+                            
                             Job job = new Job(jobId, p.pid(), jobCommand, "Running", p);
                             activeJobs.add(job);
                             originalOut.println("[" + jobId + "] " + p.pid());
