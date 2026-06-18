@@ -22,8 +22,6 @@ public class Main {
             
             String input = sc.nextLine();
             if (input == null) break;
-            // Note: Don't trim the whole line, as spaces might be escaped or part of a command
-            // But for this challenge, input.trim() is mostly fine.
             input = input.trim();
             if (input.isEmpty()) {
                 continue;
@@ -73,7 +71,7 @@ public class Main {
 
             String command = commandArgs.get(0);
             
-            // Save original streams to restore later
+            // Save original streams
             PrintStream originalOut = System.out;
             PrintStream originalErr = System.err;
             PrintStream redirectedOut = null;
@@ -106,10 +104,7 @@ public class Main {
                 }
                 else if (command.equals("cd")) {
                     String targetPath = commandArgs.size() < 2 ? System.getenv("HOME") : commandArgs.get(1);
-                    if (targetPath == null || targetPath.isEmpty()) {
-                        // If HOME is not set and no arg, do nothing or go to root
-                        continue;
-                    }
+                    if (targetPath == null || targetPath.isEmpty()) continue;
                     
                     File directory;
                     if (targetPath.equals("~")) {
@@ -124,7 +119,6 @@ public class Main {
                     if (directory.exists() && directory.isDirectory()) {
                         currentDir = directory.getCanonicalPath();
                     } else {
-                        // Standard shell prints error to stderr
                         System.err.println("cd: " + targetPath + ": No such file or directory");
                     }
                 }
@@ -148,14 +142,12 @@ public class Main {
                 else {
                     String fullPath = getPathFromEnv(command);
                     if (fullPath != null) {
-                        // External programs handle their own redirection via ProcessBuilder
                         executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr);
                     } else {
                         System.out.println(command + ": command not found");
                     }
                 }
             } finally {
-                // Restore streams and close redirected ones
                 if (redirectedOut != null) redirectedOut.close();
                 if (redirectedErr != null) redirectedErr.close();
                 System.setOut(originalOut);
@@ -179,29 +171,24 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            // Unquoted backslash
             if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
                 if (i + 1 < input.length()) {
                     currentArg.append(input.charAt(++i));
                     hasContent = true;
                 }
             } 
-            // Single quotes
             else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 hasContent = true;
             } 
-            // Double quotes
             else if (c == '"' && !inSingleQuotes) {
                 inDoubleQuotes = !inDoubleQuotes;
                 hasContent = true;
             } 
-            // Content inside single quotes
             else if (inSingleQuotes) {
                 currentArg.append(c);
                 hasContent = true;
             } 
-            // Content inside double quotes
             else if (inDoubleQuotes) {
                 if (c == '\\' && i + 1 < input.length()) {
                     char next = input.charAt(i + 1);
@@ -216,7 +203,6 @@ public class Main {
                 }
                 hasContent = true;
             } 
-            // Whitespace separates tokens
             else if (Character.isWhitespace(c)) {
                 if (hasContent) {
                     args.add(currentArg.toString());
@@ -224,14 +210,12 @@ public class Main {
                     hasContent = false;
                 }
             } 
-            // Special characters like redirection (when not quoted)
             else if (c == '>') {
                 if (hasContent) {
                     args.add(currentArg.toString());
                     currentArg.setLength(0);
                     hasContent = false;
                 }
-                // Check if it's >>
                 if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
                     args.add(">>");
                     i++;
@@ -239,25 +223,14 @@ public class Main {
                     args.add(">");
                 }
             } 
-            else if (c == '1' || c == '2') {
-                // Peek if it's 1> or 2>
+            else if ((c == '1' || c == '2') && !hasContent && i + 1 < input.length() && input.charAt(i + 1) == '>') {
+                String op = c + ">";
+                i++;
                 if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
-                    if (hasContent) {
-                        args.add(currentArg.toString());
-                        currentArg.setLength(0);
-                        hasContent = false;
-                    }
-                    String op = c + ">";
+                    op += ">";
                     i++;
-                    if (i + 1 < input.length() && input.charAt(i + 1) == '>') {
-                        op += ">";
-                        i++;
-                    }
-                    args.add(op);
-                } else {
-                    currentArg.append(c);
-                    hasContent = true;
                 }
+                args.add(op);
             }
             else {
                 currentArg.append(c);
@@ -271,27 +244,25 @@ public class Main {
     }
 
     private static String getPathFromEnv(String targetCmd) {
-        // Handle absolute and relative paths
         if (targetCmd.contains("/") || targetCmd.contains(File.separator)) {
             File f = new File(targetCmd);
-            if (f.exists() && f.isFile() && f.canExecute()) {
-                return f.getAbsolutePath();
+            if (!f.isAbsolute()) {
+                f = new File(currentDir, targetCmd);
             }
-            // For relative paths, we should also check relative to currentDir
-            File relFile = new File(currentDir, targetCmd);
-            if (relFile.exists() && relFile.isFile() && relFile.canExecute()) {
-                return relFile.getAbsolutePath();
+            if (f.exists() && f.isFile() && f.canExecute()) {
+                try {
+                    return f.getCanonicalPath();
+                } catch (IOException e) {
+                    return f.getAbsolutePath();
+                }
             }
             return null;
         }
 
         String pathEnv = System.getenv("PATH");
-        if (pathEnv == null || pathEnv.isEmpty()) {
-            return null;
-        }
+        if (pathEnv == null || pathEnv.isEmpty()) return null;
 
-        String[] directories = pathEnv.split(File.pathSeparator);
-        for (String dir : directories) {
+        for (String dir : pathEnv.split(File.pathSeparator)) {
             File file = new File(dir, targetCmd);
             if (file.exists() && file.isFile() && file.canExecute()) {
                 return file.getAbsolutePath();
@@ -305,34 +276,21 @@ public class Main {
             ProcessBuilder pb = new ProcessBuilder(cmdArgs);
             pb.directory(new File(currentDir));
             
-            // Handle output redirection
             if (stdoutFile != null) {
-                if (appendStdout) {
-                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(stdoutFile)));
-                } else {
-                    pb.redirectOutput(ProcessBuilder.Redirect.to(new File(stdoutFile)));
-                }
+                pb.redirectOutput(appendStdout ? ProcessBuilder.Redirect.appendTo(new File(stdoutFile)) : ProcessBuilder.Redirect.to(new File(stdoutFile)));
             } else {
                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
             }
 
-            // Handle error redirection
             if (stderrFile != null) {
-                if (appendStderr) {
-                    pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(stderrFile)));
-                } else {
-                    pb.redirectError(ProcessBuilder.Redirect.to(new File(stderrFile)));
-                }
+                pb.redirectError(appendStderr ? ProcessBuilder.Redirect.appendTo(new File(stderrFile)) : ProcessBuilder.Redirect.to(new File(stderrFile)));
             } else {
                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
             }
 
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-            
-            Process process = pb.start();
-            process.waitFor();
+            pb.start().waitFor();
         } catch (Exception e) {
-            // We should use originalErr if possible, but System.err is fine here
             System.err.println("Error executing command: " + e.getMessage());
         }
     }
