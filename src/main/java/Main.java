@@ -142,7 +142,10 @@ public class Main {
                             System.out.println(targetCmd + ": not found");
                         }
                     }
-                } 
+                }
+                else if (command.equals("jobs")) {
+                    // Empty implementation for now as per instructions
+                }
                 else {
                     String fullPath = getPathFromEnv(command);
                     if (fullPath != null) {
@@ -162,7 +165,7 @@ public class Main {
     }
 
     private static boolean isBuiltin(String cmd) {
-        return cmd.equals("echo") || cmd.equals("type") || cmd.equals("exit") || cmd.equals("pwd") || cmd.equals("cd");
+        return cmd.equals("echo") || cmd.equals("type") || cmd.equals("exit") || cmd.equals("pwd") || cmd.equals("cd") || cmd.equals("jobs");
     }
 
     private static List<String> parseCommandLine(String input) {
