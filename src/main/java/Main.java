@@ -9,6 +9,23 @@ import java.util.Scanner;
 public class Main {
     private static String currentDir = System.getProperty("user.dir");
     private static int nextJobId = 1;
+    private static List<Job> activeJobs = new ArrayList<>();
+
+    static class Job {
+        int id;
+        long pid;
+        String command;
+        String status;
+        Process process;
+
+        Job(int id, long pid, String command, String status, Process process) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+            this.process = process;
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
@@ -156,14 +173,25 @@ public class Main {
                     }
                 }
                 else if (command.equals("jobs")) {
-                    // Empty implementation as per earlier stage
+                    for (int i = 0; i < activeJobs.size(); i++) {
+                        Job job = activeJobs.get(i);
+                        // The marker + indicates the most recent job.
+                        String marker = (i == activeJobs.size() - 1) ? "+" : " ";
+                        // Status padded to 24 characters
+                        String statusPadded = String.format("%-24s", job.status);
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusPadded + job.command);
+                    }
                 }
                 else {
                     String fullPath = getPathFromEnv(command);
                     if (fullPath != null) {
                         Process p = executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr, isBackground);
                         if (isBackground && p != null) {
-                            originalOut.println("[" + (nextJobId++) + "] " + p.pid());
+                            int jobId = nextJobId++;
+                            String jobCommand = input; // Includes the trailing & if it was there
+                            Job job = new Job(jobId, p.pid(), jobCommand, "Running", p);
+                            activeJobs.add(job);
+                            originalOut.println("[" + jobId + "] " + p.pid());
                         }
                     } else {
                         System.err.println(command + ": command not found");
