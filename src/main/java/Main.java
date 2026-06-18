@@ -8,6 +8,7 @@ import java.util.Scanner;
 
 public class Main {
     private static String currentDir = System.getProperty("user.dir");
+    private static int nextJobId = 1;
 
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
@@ -32,6 +33,17 @@ public class Main {
                 continue;
             }
 
+            // Check for background execution (& at the end)
+            boolean isBackground = false;
+            if (argsList.get(argsList.size() - 1).equals("&")) {
+                isBackground = true;
+                argsList.remove(argsList.size() - 1);
+            }
+
+            if (argsList.isEmpty()) {
+                continue;
+            }
+
             // Redirection state
             String stdoutFile = null;
             boolean appendStdout = false;
@@ -39,7 +51,7 @@ public class Main {
             boolean appendStderr = false;
             List<String> commandArgs = new ArrayList<>();
 
-            // Parse redirections from the arguments list
+            // Parse redirections from the remaining arguments
             for (int i = 0; i < argsList.size(); i++) {
                 String arg = argsList.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
@@ -144,12 +156,15 @@ public class Main {
                     }
                 }
                 else if (command.equals("jobs")) {
-                    // Empty implementation for now as per instructions
+                    // Empty implementation as per earlier stage
                 }
                 else {
                     String fullPath = getPathFromEnv(command);
                     if (fullPath != null) {
-                        executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr);
+                        Process p = executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr, isBackground);
+                        if (isBackground && p != null) {
+                            originalOut.println("[" + (nextJobId++) + "] " + p.pid());
+                        }
                     } else {
                         System.err.println(command + ": command not found");
                     }
@@ -230,6 +245,14 @@ public class Main {
                     args.add(">");
                 }
             } 
+            else if (c == '&' && !inSingleQuotes && !inDoubleQuotes) {
+                if (hasContent) {
+                    args.add(currentArg.toString());
+                    currentArg.setLength(0);
+                    hasContent = false;
+                }
+                args.add("&");
+            }
             else if ((c == '1' || c == '2') && !hasContent && i + 1 < input.length() && input.charAt(i + 1) == '>') {
                 String op = c + ">";
                 i++;
@@ -278,7 +301,7 @@ public class Main {
         return null;
     }
 
-    private static void executeExternalProgram(String[] cmdArgs, String stdoutFile, boolean appendStdout, String stderrFile, boolean appendStderr) {
+    private static Process executeExternalProgram(String[] cmdArgs, String stdoutFile, boolean appendStdout, String stderrFile, boolean appendStderr, boolean isBackground) {
         try {
             ProcessBuilder pb = new ProcessBuilder(cmdArgs);
             pb.directory(new File(currentDir));
@@ -300,9 +323,14 @@ public class Main {
             }
 
             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-            pb.start().waitFor();
+            Process p = pb.start();
+            if (!isBackground) {
+                p.waitFor();
+            }
+            return p;
         } catch (Exception e) {
             System.err.println("Error executing command: " + e.getMessage());
+            return null;
         }
     }
 }
