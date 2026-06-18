@@ -31,6 +31,9 @@ public class Main {
         Scanner sc = new Scanner(System.in);
 
         while (true) {
+            // Automatic reaping before each prompt
+            reapFinishedJobs(false);
+            
             System.out.print("$ ");
             System.out.flush();
             
@@ -173,40 +176,7 @@ public class Main {
                     }
                 }
                 else if (command.equals("jobs")) {
-                    List<Job> toRemove = new ArrayList<>();
-                    for (int i = 0; i < activeJobs.size(); i++) {
-                        Job job = activeJobs.get(i);
-                        
-                        // Check if the process has exited normally
-                        if (job.status.equals("Running") && !job.process.isAlive()) {
-                            job.status = "Done";
-                        }
-
-                        // Determine marker
-                        String marker;
-                        if (i == activeJobs.size() - 1) {
-                            marker = "+";
-                        } else if (i == activeJobs.size() - 2) {
-                            marker = "-";
-                        } else {
-                            marker = " ";
-                        }
-
-                        // Status padded to 24 characters
-                        String statusPadded = String.format("%-24s", job.status);
-                        String cmdToPrint = job.command;
-                        if (job.status.equals("Running")) {
-                            cmdToPrint += " &";
-                        }
-                        
-                        System.out.println("[" + job.id + "]" + marker + "  " + statusPadded + cmdToPrint);
-                        
-                        // If it's done, mark it for removal from the job table
-                        if (job.status.equals("Done")) {
-                            toRemove.add(job);
-                        }
-                    }
-                    activeJobs.removeAll(toRemove);
+                    reapFinishedJobs(true);
                 }
                 else {
                     String fullPath = getPathFromEnv(command);
@@ -214,7 +184,7 @@ public class Main {
                         Process p = executeExternalProgram(commandArgs.toArray(new String[0]), stdoutFile, appendStdout, stderrFile, appendStderr, isBackground);
                         if (isBackground && p != null) {
                             int jobId = nextJobId++;
-                            // Store command without the trailing &
+                            // Capture the command without the trailing & for clean Done reporting
                             int lastAmp = input.lastIndexOf('&');
                             String jobCommand = (lastAmp != -1) ? input.substring(0, lastAmp).trim() : input;
                             
@@ -234,6 +204,48 @@ public class Main {
             }
         }
         sc.close();
+    }
+
+    private static void reapFinishedJobs(boolean listAll) {
+        List<Job> toRemove = new ArrayList<>();
+        // Non-blocking status update
+        for (Job job : activeJobs) {
+            if (job.status.equals("Running") && !job.process.isAlive()) {
+                job.status = "Done";
+            }
+        }
+
+        for (int i = 0; i < activeJobs.size(); i++) {
+            Job job = activeJobs.get(i);
+            boolean isDone = job.status.equals("Done");
+
+            if (listAll || isDone) {
+                // Determine marker (+ for most recent, - for second most recent)
+                String marker;
+                if (i == activeJobs.size() - 1) {
+                    marker = "+";
+                } else if (i == activeJobs.size() - 2) {
+                    marker = "-";
+                } else {
+                    marker = " ";
+                }
+
+                // Status padded to 24 characters
+                String statusPadded = String.format("%-24s", job.status);
+                String cmdToPrint = job.command;
+                if (job.status.equals("Running")) {
+                    cmdToPrint += " &";
+                }
+                
+                System.out.println("[" + job.id + "]" + marker + "  " + statusPadded + cmdToPrint);
+            }
+
+            if (isDone) {
+                toRemove.add(job);
+            }
+        }
+        // Remove all jobs that were printed as Done
+        activeJobs.removeAll(toRemove);
     }
 
     private static boolean isBuiltin(String cmd) {
